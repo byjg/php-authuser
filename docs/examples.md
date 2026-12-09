@@ -652,10 +652,15 @@ try {
         jsonResponse(['error' => 'User not found'], 404);
     }
 
-    // Verify refresh token is valid
-    $userToken = $users->isValidToken($users->getLoginValue($user), $refreshWrapper, $refreshToken);
-
-    if ($userToken === null) {
+    // Verify refresh token is valid: isValidToken() throws when it is not
+    try {
+        $users->isValidToken(
+            $users->getLoginValue($user),
+            $refreshWrapper,
+            $refreshToken,
+            'REFRESH_TOKEN_HASH'  // the property the refresh token was stored under
+        );
+    } catch (\ByJG\Authenticate\Exception\NotAuthenticatedException $e) {
         jsonResponse(['error' => 'Invalid or expired refresh token'], 401);
     }
 
@@ -722,13 +727,15 @@ try {
         ['token_type' => 'access']
     );
 
-    // Create long-lived refresh token
+    // Create long-lived refresh token, under its own hash property so that it and the
+    // access token are both valid (a new token replaces the hash under the same property)
     $refreshToken = $users->createInsecureAuthToken(
         $user,
         $refreshWrapper,
         604800,  // 7 days
         [],
-        ['token_type' => 'refresh']
+        ['token_type' => 'refresh'],
+        tokenHashProperty: 'REFRESH_TOKEN_HASH'
     );
 
     jsonResponse([

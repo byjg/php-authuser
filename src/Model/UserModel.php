@@ -148,7 +148,7 @@ class UserModel
     }
 
     /**
-     * Whether the value is a hash, by the password mapper UsersService registers on the
+     * Whether the value is a hash, by the password mapper UsersRepository registers on the
      * password definition; the default mapper when there is none.
      */
     protected function isPasswordHash(string $password): bool

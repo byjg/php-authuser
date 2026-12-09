@@ -54,7 +54,7 @@ When using Memcached or other shared cache storage, you **MUST** define a **UNIQ
 
 ```php
 <?php
-$cachePool = Factory::createRedisPool('redis://localhost:6379');
+$cachePool = Factory::createRedisPool('localhost:6379');
 $sessionContext = new SessionContext($cachePool, $uniquePrefix);
 ```
 

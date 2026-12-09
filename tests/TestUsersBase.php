@@ -427,6 +427,63 @@ abstract class TestUsersBase extends TestCase
         $this->assertEquals($expectedHash, $userToken->user->get('TOKEN_HASH'));
     }
 
+    /**
+     * The access + refresh pattern: each kind of token keeps its own hash, so issuing one does not
+     * invalidate the other, while a new token of the same kind still replaces the previous one.
+     */
+    public function testAccessAndRefreshTokensAreValidAtTheSameTime(): void
+    {
+        $login = $this->__chooseValue('user2', 'user2@gmail.com');
+        $accessWrapper = new JwtWrapper('api.test.com', new JwtHashHmacSecret('1234567890123456789012345678901234567890123456789012345678901234', false));
+        $refreshWrapper = new JwtWrapper('api.test.com', new JwtHashHmacSecret('abcdefghij1234567890123456789012345678901234567890123456789012345', false));
+
+        $access = $this->object->createAuthToken($login, 'pwd2', $accessWrapper, 900, [], ['type' => 'access']);
+        $refresh = $this->object->createAuthToken(
+            $login, 'pwd2', $refreshWrapper, 604800, [], ['type' => 'refresh'],
+            tokenHashProperty: 'REFRESH_TOKEN_HASH'
+        );
+
+        $this->assertEquals('access', $this->object->isValidToken($login, $accessWrapper, $access->token)->data['type']);
+        $this->assertEquals('refresh', $this->object->isValidToken($login, $refreshWrapper, $refresh->token, 'REFRESH_TOKEN_HASH')->data['type']);
+
+        // Refreshing issues a new access token: the refresh token stays valid
+        // (an extra claim so the new token differs from the first one even when issued in the same second)
+        $newAccess = $this->object->createInsecureAuthToken($login, $accessWrapper, 900, [], ['type' => 'access', 'refreshed' => true]);
+        $this->assertEquals('access', $this->object->isValidToken($login, $accessWrapper, $newAccess->token)->data['type']);
+        $this->assertEquals('refresh', $this->object->isValidToken($login, $refreshWrapper, $refresh->token, 'REFRESH_TOKEN_HASH')->data['type']);
+
+        // ...and the previous access token is revoked
+        try {
+            $this->object->isValidToken($login, $accessWrapper, $access->token);
+            $this->fail('The replaced access token must no longer be valid');
+        } catch (NotAuthenticatedException) {
+        }
+    }
+
+    public function testATokenIsOnlyValidForTheHashPropertyItWasCreatedFor(): void
+    {
+        $login = $this->__chooseValue('user2', 'user2@gmail.com');
+        $jwtWrapper = new JwtWrapper('api.test.com', new JwtHashHmacSecret('1234567890123456789012345678901234567890123456789012345678901234', false));
+
+        $access = $this->object->createAuthToken($login, 'pwd2', $jwtWrapper, 900);
+        $this->object->createAuthToken($login, 'pwd2', $jwtWrapper, 604800, tokenHashProperty: 'REFRESH_TOKEN_HASH');
+
+        $this->expectException(NotAuthenticatedException::class);
+        $this->object->isValidToken($login, $jwtWrapper, $access->token, 'REFRESH_TOKEN_HASH');
+    }
+
+    public function testRemovingTheRefreshHashRevokesTheRefreshToken(): void
+    {
+        $login = $this->__chooseValue('user2', 'user2@gmail.com');
+        $jwtWrapper = new JwtWrapper('api.test.com', new JwtHashHmacSecret('1234567890123456789012345678901234567890123456789012345678901234', false));
+
+        $refresh = $this->object->createAuthToken($login, 'pwd2', $jwtWrapper, 604800, tokenHashProperty: 'REFRESH_TOKEN_HASH');
+        $this->object->removeProperty($refresh->user->getUserid(), 'REFRESH_TOKEN_HASH');
+
+        $this->expectException(NotAuthenticatedException::class);
+        $this->object->isValidToken($login, $jwtWrapper, $refresh->token, 'REFRESH_TOKEN_HASH');
+    }
+
     public function testValidateTokenWithAnotherUser(): void
     {
         $this->expectException(NotAuthenticatedException::class);

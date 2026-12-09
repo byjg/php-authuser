@@ -56,7 +56,7 @@ $users = new UsersService(
     LoginField::Username
 );
 
-$newUser = $users->addUser('Jane', 'jane', 'jane@example.com', 'StrongPassword123!');
+$newUser = $users->addUser('Jane', 'jane', 'jane@example.com', 'StrongPassword159!');
 ```
 
 Need a blank entity with the validation rules already loaded? Use `getUsersEntity()`:
@@ -67,7 +67,7 @@ $user = $users->getUsersEntity([
     'name' => 'John Doe',
     'email' => 'john@example.com',
 ]);
-$user->setPassword('AnotherStrongPass123!');
+$user->setPassword('AnotherGoodPass159!');
 $users->save($user);
 ```
 

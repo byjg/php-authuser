@@ -1,35 +1,38 @@
--- ------------------------------
-create table users
+-- byjg/authuser 7.0 - default schema for MySQL / MariaDB
+--
+-- Creates the tables used by the default UserModel (`users`) and UserPropertiesModel (`users_property`).
+-- It is the same MySQL schema shown in docs/database-storage.md, which also has the
+-- SQLite, PostgreSQL and SQL Server versions.
+--
+-- No user is created here. Add users with UsersService::addUser(), which hashes the password
+-- with the mapper configured on the password field (bcrypt by default).
+
+CREATE TABLE users
 (
-    userid integer identity not null,
-    name varchar(50),
-    email varchar(120),
-    username varchar(20) not null,
-    password char(40) not null,
-    created datetime,
-    admin enum('Y','N'), 
-    
-   	constraint pk_users primary key (userid)
-) 
-TYPE = InnoDB;
+    userid INTEGER AUTO_INCREMENT NOT NULL,
+    name VARCHAR(50),
+    email VARCHAR(120),
+    username VARCHAR(15) NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    created_at DATETIME DEFAULT (now()),
+    updated_at DATETIME ON UPDATE CURRENT_TIMESTAMP,
+    deleted_at DATETIME,
+    role VARCHAR(20),
 
--- ------------------------------
-create table users_property
+    CONSTRAINT pk_users PRIMARY KEY (userid),
+    CONSTRAINT ix_username UNIQUE (username),
+    CONSTRAINT ix_users_2 UNIQUE (email),
+    INDEX ix_users_email (email ASC, password ASC),
+    INDEX ix_users_username (username ASC, password ASC)
+) ENGINE=InnoDB;
+
+CREATE TABLE users_property
 (
-   customid integer identity not null,
-   name varchar(50),
-   value varchar(255),
-   userid integer not null,
-   
-   constraint pk_users_property primary key (customid),
-   constraint fk_users_userid foreign key (userid) references users_property (userid),
-) 
-TYPE = InnoDB;
+    id INTEGER AUTO_INCREMENT NOT NULL,
+    name VARCHAR(20),
+    value VARCHAR(100),
+    userid INTEGER NOT NULL,
 
--- New user 
--- username: admin
--- password: pwd)
-insert into users (name, email, username, password, created, admin) 
-values 
-   ('Administrator', 'your@email.com', 'admin', '37FA265330AD83EAA879EFB1E2DB6380896CF639', now(), 'yes' );
-
+    CONSTRAINT pk_custom PRIMARY KEY (id),
+    CONSTRAINT fk_custom_user FOREIGN KEY (userid) REFERENCES users (userid)
+) ENGINE=InnoDB;

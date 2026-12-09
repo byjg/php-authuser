@@ -11,7 +11,11 @@ The library uses a repository pattern to store users in relational databases thr
 
 ### Default Schema
 
-The default database structure uses two tables. Below are the schema definitions for different databases:
+The default database structure uses two tables. Below are the schema definitions for different databases.
+The MySQL / MariaDB one is also in the repository as [`db/install-mysql.sql`](https://github.com/byjg/php-authuser/blob/master/db/install-mysql.sql).
+
+No user is created by the schema: add users with `UsersService::addUser()`, which hashes the password with the
+mapper of the password field (bcrypt by default).
 
 <details>
 <summary>MySQL / MariaDB</summary>
@@ -225,7 +229,7 @@ $users = new UsersService($usersRepo, $propsRepo, LoginField::Username);
 
 ### Supported Databases
 
-The library uses [byjg/anydataset-db](https://github.com/byjg/anydataset-db) for database connectivity, which supports:
+The library uses [byjg/anydataset-db](https://opensource.byjg.com/docs/php/anydataset-db) for database connectivity, which supports:
 
 - MySQL / MariaDB: `mysql://user:password@host/database`
 - PostgreSQL: `pgsql://user:password@host/database`
@@ -401,7 +405,7 @@ $user = $users->addUser('John Doe', 'johndoe', 'john@example.com', 'password123'
 - **UserPropertiesRepository**: Data access layer for user properties
 - **UserModel**: User entity with table/field mapping via attributes
 - **UserPropertiesModel**: Properties entity with table/field mapping
-- **Mapper**: Field transformation functions (e.g., PasswordSha1Mapper, ReadOnlyMapper)
+- **Mapper**: Field transformation functions (e.g., PasswordBcryptMapper, ReadOnlyMapper)
 
 ## Next Steps
 

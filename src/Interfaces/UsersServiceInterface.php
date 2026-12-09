@@ -189,6 +189,9 @@ interface UsersServiceInterface
      * @param array $updateUserInfo
      * @param array $updateTokenInfo
      * @param array $tokenUserFields
+     * @param string $tokenHashProperty User property that keeps the hash of the token. A user holds one valid
+     *        token per property: issuing a new token replaces the previous one stored under the same property.
+     *        Use a different property per kind of token (e.g. 'REFRESH_TOKEN_HASH') to keep several valid at once.
      * @return UserToken|null
      */
     public function createAuthToken(
@@ -198,16 +201,21 @@ interface UsersServiceInterface
         int        $expires = 1200,
         array      $updateUserInfo = [],
         array      $updateTokenInfo = [],
-        array      $tokenUserFields = []
+        array      $tokenUserFields = [],
+        string     $tokenHashProperty = 'TOKEN_HASH'
     ): ?UserToken;
 
+    /**
+     * Create authentication token without checking the password. See createAuthToken() for $tokenHashProperty.
+     */
     public function createInsecureAuthToken(
         UserModel|string    $login,
         JwtWrapper          $jwtWrapper,
         int                 $expires = 1200,
         array               $updateUserInfo = [],
         array               $updateTokenInfo = [],
-        array               $tokenUserFields = []
+        array               $tokenUserFields = [],
+        string              $tokenHashProperty = 'TOKEN_HASH'
     ): ?UserToken;
 
     /**
@@ -216,9 +224,15 @@ interface UsersServiceInterface
      * @param string $login
      * @param JwtWrapper $jwtWrapper
      * @param string $token
+     * @param string $tokenHashProperty The property the token's hash was stored under when it was created
      * @return UserToken
      */
-    public function isValidToken(string $login, JwtWrapper $jwtWrapper, string $token): UserToken;
+    public function isValidToken(
+        string     $login,
+        JwtWrapper $jwtWrapper,
+        string     $token,
+        string     $tokenHashProperty = 'TOKEN_HASH'
+    ): UserToken;
 
     public function getUsersEntity(array $fields): UserModel;
 }

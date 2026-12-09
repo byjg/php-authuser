@@ -1,18 +1,14 @@
 # Changelog - Version 7.0
 
-> **Status: in development.** This document tracks changes landing on the `7.0` branch.
-> Nothing here is released yet, and the contents may still change.
-
 ## Overview
 
 Version 7.0 upgrades the underlying persistence stack to `byjg/micro-orm` 7.0 and
-`byjg/anydataset-db` 7.0. `UsersService`, `UsersRepository`, `UserPropertiesRepository`, models
-and mapper interfaces keep the same signatures as 6.x; the only API change is the renaming of the
-`UserField` enum cases to PascalCase (see below).
+`byjg/anydataset-db` 7.0, hashes passwords with bcrypt by default, and moves the
+`PasswordDefinition` from `UsersService` to `UsersRepository`. The `UserField` enum cases are renamed
+to PascalCase. See Breaking Changes below.
 
 Since 6.0 the library was already wired exclusively through `DatabaseExecutor` — the API that
-became mandatory in anydataset-db 7.0 — so apart from that rename, the library code changed only
-to fix the user id conversion in `UserPropertiesRepository` (see Bug Fixes).
+became mandatory in anydataset-db 7.0 — so that wiring does not change.
 
 ## Breaking Changes
 
@@ -118,6 +114,13 @@ names a case (or reads `->name`) has to be updated.
 
 Not a plain change of casing: `UserField::uUpdated_at` is now `UserField::UpdatedAt`.
 
+### Token hash property (`UsersServiceInterface`)
+
+`createAuthToken()`, `createInsecureAuthToken()` and `isValidToken()` take a new last argument,
+`string $tokenHashProperty = 'TOKEN_HASH'`: the user property that keeps the token's hash. Callers
+need no change. A class of your own that **implements** `UsersServiceInterface` must add the
+argument to those three methods.
+
 ## Bug Fixes
 
 - A model created with `new UserModel(...)` was saved without checking its password against the
@@ -133,6 +136,16 @@ Not a plain change of casing: `UserField::uUpdated_at` is now `UserField::Update
   and SQL Server too.
 - `SessionContext::registerLogin($userId, $data)` lost `$data`: it stored the cache item in
   place of the array, so `getSessionData()` never found the values passed at login.
+- The access + refresh token pattern in the docs could not work: every token was stored as the
+  single `TOKEN_HASH` of the user, so issuing the refresh token invalidated the access token, and
+  issuing a new access token invalidated the refresh token. A token kind now has its own property:
+  pass `tokenHashProperty: 'REFRESH_TOKEN_HASH'` when creating the refresh token and
+  `'REFRESH_TOKEN_HASH'` to `isValidToken()` when checking it. A new token still replaces the
+  previous one of the same property, and removing the property still revokes it.
+- `db/install-mysql.sql` did not run on MySQL (SQL Server `identity`, `TYPE=InnoDB`, a foreign key
+  pointing at its own table) and had the pre-7.0 columns (`CHAR(40)` SHA-1 password, `admin`). It now
+  creates the 7.0 schema of [Database Storage](docs/database-storage.md#default-schema) and no longer
+  inserts an `admin` user: create users with `UsersService::addUser()`.
 
 ## Migration from 6.x
 
@@ -146,11 +159,17 @@ Not a plain change of casing: `UserField::uUpdated_at` is now `UserField::Update
 }
 ```
 
-2. If your application already wires AuthUser through `DatabaseExecutor::using()` (the documented
-   pattern since 6.0), no code changes are required.
-3. If you still call the removed query methods directly on the `DbDriverInterface` instance,
+2. Widen the password column to `VARCHAR(255)`, or keep `PasswordSha1Mapper` (see
+   [Passwords are hashed with bcrypt](#passwords-are-hashed-with-bcrypt)).
+3. Pass the `PasswordDefinition`, if any, to `UsersRepository` instead of `UsersService`.
+4. Rename the `UserField::Created_at`, `uUpdated_at` and `Deleted_at` cases you use.
+5. If your application already wires AuthUser through `DatabaseExecutor::using()` (the documented
+   pattern since 6.0), the wiring needs no change.
+6. If you still call the removed query methods directly on the `DbDriverInterface` instance,
    migrate those calls to `DatabaseExecutor` (see table in the
    [anydataset-db 7.0 changelog](https://github.com/byjg/anydataset-db/blob/master/CHANGELOG-7.0.md)).
+7. If you implement `UsersServiceInterface` yourself, add `string $tokenHashProperty = 'TOKEN_HASH'`
+   to `createAuthToken()`, `createInsecureAuthToken()` and `isValidToken()`.
 
 ## Requirements
 
@@ -162,9 +181,6 @@ Not a plain change of casing: `UserField::uUpdated_at` is now `UserField::Update
 - `byjg/cache-engine` is now `^7.0`.
 - `byjg/jwt-wrapper` is now `^7.0`.
 - `byjg/micro-orm` is now `^7.0`.
-
-While 7.0 is unreleased these resolve to `7.0.x-dev` from each component's
-`7.0` branch, via `minimum-stability: dev` with `prefer-stable: true`.
 
 ## Toolchain
 

@@ -54,7 +54,7 @@ $user->setPassword('Str0ngPass!');
 $users->save($user);
 ```
 
-The returned model is identical to instantiating `UserModel` manually, but it is pre-configured with the service-level password rules and field mappings.
+The returned model is identical to instantiating `UserModel` manually, but it is pre-configured with the password rules of the `UsersRepository` and the field mappings.
 
 ## Retrieving Users
 
