@@ -5,7 +5,7 @@ title: Mappers and Entity Processors
 
 # Mappers and Entity Processors
 
-Auth User PHP relies on [byjg/micro-orm](https://github.com/byjg/micro-orm) to map models to database rows. Every property in `UserModel` and `UserPropertiesModel` can define how its value is transformed when it is inserted, updated, or selected. This page shows how to take advantage of those hooks.
+Auth User PHP relies on [byjg/micro-orm](https://opensource.byjg.com/docs/php/micro-orm) to map models to database rows. Every property in `UserModel` and `UserPropertiesModel` can define how its value is transformed when it is inserted, updated, or selected. This page shows how to take advantage of those hooks.
 
 ## Controlling Fields with Attributes
 
@@ -33,7 +33,7 @@ class CustomUserModel extends UserModel
 
     // Normalize the email before persisting
     #[FieldAttribute(
-        updateFunction: new ClosureMapper(fn ($value) => strtolower(trim((string) $value))),
+        updateFunction: new ClosureMapper(static function ($value) { return strtolower(trim((string) $value)); }),
         selectFunction: StandardMapper::class
     )]
     protected ?string $email = null;
@@ -66,11 +66,13 @@ This package ships with a few mapper utilities that complement the ones provided
     }
     ```
 - **ClosureMapper** – wraps anonymous functions so they implement `MapperFunctionInterface`. This is handy when you need a small transformation in place.
+  A closure inside an attribute needs PHP 8.5 and must be a `static function` (not `fn`); on PHP 8.3 and 8.4,
+  write a mapper class instead (see [Creating Custom Mappers](#creating-custom-mappers)).
     ```php
     <?php
     use ByJG\Authenticate\MapperFunctions\ClosureMapper;
 
-    #[FieldAttribute(updateFunction: new ClosureMapper(function ($value) {
+    #[FieldAttribute(updateFunction: new ClosureMapper(static function ($value) {
         return is_string($value) ? strtoupper($value) : $value;
     }))]
     protected ?string $role = null;
@@ -98,24 +100,41 @@ protected ?string $updatedAt = null;
 
 ## Creating Custom Mappers
 
-Any mapper only needs to implement `MapperFunctionInterface`:
+Any mapper only needs to implement `MapperFunctionInterface`. The mapper of the password field
+must implement `PasswordMapperInterface` (which extends it): `UsersService` and `UsersRepository`
+throw `InvalidArgumentException` otherwise.
 
 ```php
 <?php
 namespace App\Mapper;
 
 use ByJG\AnyDataset\Db\DatabaseExecutor;
-use ByJG\MicroOrm\Interface\MapperFunctionInterface;
+use ByJG\Authenticate\Interfaces\PasswordMapperInterface;
 
-class BcryptPasswordMapper implements MapperFunctionInterface
+class BcryptPasswordMapper implements PasswordMapperInterface
 {
     public function processedValue(mixed $value, mixed $instance, ?DatabaseExecutor $executor = null): mixed
     {
-        if (empty($value) || str_starts_with((string) $value, '$2y$')) {
+        if (empty($value) || $this->isPasswordEncrypted($value)) {
             return $value;
         }
 
         return password_hash((string) $value, PASSWORD_BCRYPT, ['cost' => 12]);
+    }
+
+    public function isPasswordEncrypted(mixed $password): bool
+    {
+        return is_string($password) && password_get_info($password)['algo'] === PASSWORD_BCRYPT;
+    }
+
+    public function verifyPassword(string $password, string $hash): bool
+    {
+        return password_verify($password, $hash);
+    }
+
+    public function needsRehash(string $hash): bool
+    {
+        return password_needs_rehash($hash, PASSWORD_BCRYPT, ['cost' => 12]);
     }
 }
 ```
@@ -261,7 +280,7 @@ class CustomUserModel extends UserModel
     #[FieldAttribute(fieldName: 'updated_at', updateFunction: NowUtcMapper::class)]
     protected ?string $updatedAt = null;
 
-    #[FieldAttribute(updateFunction: new ClosureMapper(fn ($value) => strtolower(trim((string) $value))))]
+    #[FieldAttribute(updateFunction: new ClosureMapper(static function ($value) { return strtolower(trim((string) $value)); }))]
     protected ?string $email = null;
 }
 

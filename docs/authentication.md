@@ -159,6 +159,8 @@ if ($userToken !== null) {
 
 :::info Token Storage
 When a JWT token is created, a hash of the token is stored in the user's properties as `TOKEN_HASH`. This ensures tokens can be invalidated if needed.
+A new token replaces the previous one stored under the same property; use the `tokenHashProperty` argument to keep
+another kind of token, such as a refresh token, valid at the same time (see [Refresh Tokens](jwt-tokens.md#refresh-tokens)).
 :::
 
 :::tip Why JWT?

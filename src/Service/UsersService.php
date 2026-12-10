@@ -606,7 +606,8 @@ class UsersService implements UsersServiceInterface
         int              $expires = 1200,
         array            $updateUserInfo = [],
         array            $updateTokenInfo = [],
-        array            $tokenUserFields = [UserField::Userid, UserField::Name, UserField::Role]
+        array            $tokenUserFields = [UserField::Userid, UserField::Name, UserField::Role],
+        string           $tokenHashProperty = 'TOKEN_HASH'
     ): ?UserToken
     {
         if (is_string($login)) {
@@ -644,7 +645,7 @@ class UsersService implements UsersServiceInterface
 
         $token = $jwtWrapper->generateToken($jwtData);
 
-        $user->set('TOKEN_HASH', sha1($token));
+        $user->set($tokenHashProperty, sha1($token));
         $this->save($user);
 
         return new UserToken(
@@ -665,7 +666,8 @@ class UsersService implements UsersServiceInterface
         int        $expires = 1200,
         array      $updateUserInfo = [],
         array      $updateTokenInfo = [],
-        array      $tokenUserFields = [UserField::Userid, UserField::Name, UserField::Role]
+        array      $tokenUserFields = [UserField::Userid, UserField::Name, UserField::Role],
+        string     $tokenHashProperty = 'TOKEN_HASH'
     ): ?UserToken
     {
         $user = $this->isValidUser($login, $password);
@@ -680,7 +682,8 @@ class UsersService implements UsersServiceInterface
             $expires,
             $updateUserInfo,
             $updateTokenInfo,
-            $tokenUserFields
+            $tokenUserFields,
+            $tokenHashProperty
         );
     }
 
@@ -691,7 +694,12 @@ class UsersService implements UsersServiceInterface
      * @throws UserNotFoundException
      */
     #[Override]
-    public function isValidToken(string $login, JwtWrapper $jwtWrapper, string $token): UserToken
+    public function isValidToken(
+        string     $login,
+        JwtWrapper $jwtWrapper,
+        string     $token,
+        string     $tokenHashProperty = 'TOKEN_HASH'
+    ): UserToken
     {
         $user = $this->getByLogin($login);
 
@@ -699,7 +707,7 @@ class UsersService implements UsersServiceInterface
             throw new UserNotFoundException('User not found!');
         }
 
-        if ($user->get('TOKEN_HASH') !== sha1($token)) {
+        if ($user->get($tokenHashProperty) !== sha1($token)) {
             throw new NotAuthenticatedException('Token does not match');
         }
 

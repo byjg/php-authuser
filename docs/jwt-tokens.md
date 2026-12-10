@@ -5,7 +5,7 @@ title: JWT Tokens
 
 # JWT Tokens
 
-The library provides built-in support for JWT (JSON Web Token) authentication through integration with [byjg/jwt-wrapper](https://github.com/byjg/jwt-wrapper).
+The library provides built-in support for JWT (JSON Web Token) authentication through integration with [byjg/jwt-wrapper](https://opensource.byjg.com/docs/php/jwt-wrapper).
 
 ## What is JWT?
 
@@ -238,6 +238,12 @@ $user->set('TOKEN_HASH', $tokenHash);
 
 This allows you to invalidate tokens without maintaining a token blacklist.
 
+A user keeps **one valid token per property**: a new token replaces the hash stored under the same property,
+which invalidates the previous token. To keep two tokens valid at the same time, such as an access token and a
+refresh token, store each under its own property with the `tokenHashProperty` argument of `createAuthToken()` /
+`createInsecureAuthToken()`, and pass the same property to `isValidToken()` (see [Refresh Tokens](#refresh-tokens)).
+The default is `TOKEN_HASH`.
+
 ### Invalidating Tokens
 
 #### Logout (Invalidate Current Token)
@@ -376,6 +382,8 @@ if (preg_match('/Bearer\s+(.*)$/i', $authHeader, $matches)) {
         $user = $users->getByLogin($username);
         if ($user !== null) {
             $users->removeProperty($user->getUserid(), 'TOKEN_HASH');
+            // If you issue refresh tokens, revoke them too
+            $users->removeProperty($user->getUserid(), 'REFRESH_TOKEN_HASH');
         }
 
         echo json_encode(['success' => true, 'message' => 'Logged out']);
@@ -424,14 +432,16 @@ $accessUserToken = $users->createAuthToken(
     ['type' => 'access']
 );
 
-// Create long-lived refresh token
+// Create long-lived refresh token.
+// Its hash is kept under its own property, so it does not replace the access token's TOKEN_HASH.
 $refreshUserToken = $users->createAuthToken(
     $login,
     $password,
     $jwtWrapperRefresh,  // Different wrapper/key
     604800,  // 7 days
     [],
-    ['type' => 'refresh']
+    ['type' => 'refresh'],
+    tokenHashProperty: 'REFRESH_TOKEN_HASH'
 );
 
 echo json_encode([
@@ -439,6 +449,16 @@ echo json_encode([
     'refresh_token' => $refreshUserToken->token
 ]);
 ```
+
+Validate a refresh token against the same property:
+
+```php
+<?php
+$userToken = $users->isValidToken($login, $jwtWrapperRefresh, $refreshToken, 'REFRESH_TOKEN_HASH');
+```
+
+Issuing a new access token replaces only `TOKEN_HASH`; the refresh token stays valid until it expires or
+`REFRESH_TOKEN_HASH` is removed.
 
 ## Security Best Practices
 
